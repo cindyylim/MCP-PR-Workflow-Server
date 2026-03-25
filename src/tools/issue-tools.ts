@@ -1,0 +1,55 @@
+import { Octokit } from "@octokit/rest";
+import { Tool } from "@modelcontextprotocol/sdk/types.js";
+import "dotenv/config";
+
+const octokit = new Octokit({
+    auth: process.env.GITHUB_TOKEN,
+});
+
+export function registerIssueTools(): Tool[] {
+    return [
+        {
+            name: "create_follow_up_issue",
+            description: "Creates a follow-up GitHub issue for tasks identified during the PR process.",
+            inputSchema: {
+                type: "object",
+                properties: {
+                    owner: { type: "string" },
+                    repo: { type: "string" },
+                    title: { type: "string" },
+                    body: { type: "string" },
+                },
+                required: ["owner", "repo", "title"],
+            },
+        },
+    ];
+}
+
+export async function handleIssueToolCall(name: string, args: any) {
+    if (name === "create_follow_up_issue") {
+        return await createFollowUpIssue(args.owner, args.repo, args.title, args.body);
+    }
+    return null;
+}
+
+async function createFollowUpIssue(owner: string, repo: string, title: string, body?: string) {
+    try {
+        const { data: issue } = await octokit.issues.create({
+            owner,
+            repo,
+            title,
+            body,
+        });
+
+        return {
+            content: [
+                {
+                    type: "text",
+                    text: `Successfully created follow-up issue: ${issue.html_url}`,
+                },
+            ],
+        };
+    } catch (error: any) {
+        throw new Error(`Failed to create issue: ${error.message}`);
+    }
+}
