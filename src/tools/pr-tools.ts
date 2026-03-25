@@ -49,20 +49,43 @@ export async function handlePRToolCall(name: string, args: any) {
 
 async function analyzeFileChanges(owner: string, repo: string, pullNumber: number) {
     try {
-        const { data: files } = await octokit.pulls.listFiles({
+        const files = await octokit.paginate(octokit.pulls.listFiles, {
             owner,
             repo,
             pull_number: pullNumber,
+            per_page: 100,
         });
 
-        const fileList = files.map((f) => `${f.status}: ${f.filename} (+${f.additions}, -${f.deletions})`).join("\n");
-        const diffSummary = `PR #${pullNumber} in ${owner}/${repo} contains ${files.length} changed files:\n${fileList}`;
+        const normalizedFiles = files.map(f => ({
+            ...f,
+            normalized: f.filename.toLowerCase(),
+        }));
 
-        // Determine change types
-        const hasTests = files.some(f => f.filename.includes("test") || f.filename.includes("spec"));
-        const hasDocs = files.some(f => f.filename.endsWith(".md") || f.filename.includes("docs/"));
-        const hasFrontend = files.some(f => f.filename.match(/\.(tsx|jsx|css|scss|html)$/));
-        const hasBackend = files.some(f => f.filename.match(/\.(ts|js|py|go|rs)$/) && !f.filename.match(/\.(tsx|jsx)$/));
+        const fileList = normalizedFiles
+            .map(f => `${f.status}: ${f.filename} (+${f.additions}, -${f.deletions})`)
+            .join("\n");
+
+        const diffSummary = `PR #${pullNumber} in ${owner}/${repo} contains ${normalizedFiles.length} changed files:\n${fileList}`;
+
+        const isTest = (name: string) =>
+            name.includes("test") || name.includes("spec");
+
+        const isDoc = (name: string) =>
+            name.endsWith(".md") ||
+            name.endsWith(".rst") ||
+            name.includes("docs/");
+
+        const isFrontend = (name: string) =>
+            /\.(tsx|jsx|css|scss|html)$/i.test(name);
+
+        const isBackend = (name: string) =>
+            /\.(ts|js|py|go|rs)$/i.test(name) &&
+            !/\.(tsx|jsx)$/i.test(name);
+
+        const hasTests = normalizedFiles.some(f => isTest(f.normalized));
+        const hasDocs = normalizedFiles.some(f => isDoc(f.normalized));
+        const hasFrontend = normalizedFiles.some(f => isFrontend(f.normalized));
+        const hasBackend = normalizedFiles.some(f => isBackend(f.normalized));
 
         const analysis = {
             summary: diffSummary,
@@ -71,7 +94,7 @@ async function analyzeFileChanges(owner: string, repo: string, pullNumber: numbe
                 docs: hasDocs,
                 frontend: hasFrontend,
                 backend: hasBackend,
-            }
+            },
         };
 
         return {
