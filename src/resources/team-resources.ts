@@ -9,12 +9,6 @@ export function registerResources(): Resource[] {
             mimeType: "text/markdown",
         },
         {
-            uri: "team://config/notifications",
-            name: "Notification Preferences",
-            description: "Team preferences for Slack notifications and alerts.",
-            mimeType: "application/json",
-        },
-        {
             uri: "team://config/escalation",
             name: "Escalation Policy",
             description: "Guidelines for when to escalate CI failures or deployment issues.",
@@ -32,20 +26,6 @@ export async function handleReadResource(uri: string) {
                         uri: "team://config/guidelines",
                         mimeType: "text/markdown",
                         text: "# Team PR Guidelines\n1. All PRs must have a description.\n2. CI must pass before merging.\n3. At least one approval required.\n4. Link related issues.",
-                    },
-                ],
-            };
-        case "team://config/notifications":
-            return {
-                contents: [
-                    {
-                        uri: "team://config/notifications",
-                        mimeType: "application/json",
-                        text: JSON.stringify({
-                            slack_channel: "dev-alerts",
-                            mention_on_failure: ["@on-call-dev"],
-                            notify_on_success: true,
-                        }, null, 2),
                     },
                 ],
             };

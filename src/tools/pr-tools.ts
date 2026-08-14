@@ -1,6 +1,14 @@
 import { Octokit } from "@octokit/rest";
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
 import "dotenv/config";
+import {
+    assertRepoAllowed,
+    sanitizePromptArgument,
+    sanitizeToolResponse,
+    validatePromptInput,
+    validatePullNumber,
+    validateRepoRef,
+} from "../security/index.js";
 
 const octokit = new Octokit({
     auth: process.env.GITHUB_TOKEN,
@@ -48,11 +56,15 @@ export async function handlePRToolCall(name: string, args: any) {
 }
 
 async function analyzeFileChanges(owner: string, repo: string, pullNumber: number) {
+    const repoRef = validateRepoRef(owner, repo);
+    const validatedPullNumber = validatePullNumber(pullNumber);
+    assertRepoAllowed(repoRef.owner, repoRef.repo);
+
     try {
         const files = await octokit.paginate(octokit.pulls.listFiles, {
-            owner,
-            repo,
-            pull_number: pullNumber,
+            owner: repoRef.owner,
+            repo: repoRef.repo,
+            pull_number: validatedPullNumber,
             per_page: 100,
         });
 
@@ -65,7 +77,7 @@ async function analyzeFileChanges(owner: string, repo: string, pullNumber: numbe
             .map(f => `${f.status}: ${f.filename} (+${f.additions}, -${f.deletions})`)
             .join("\n");
 
-        const diffSummary = `PR #${pullNumber} in ${owner}/${repo} contains ${normalizedFiles.length} changed files:\n${fileList}`;
+        const diffSummary = `PR #${validatedPullNumber} in ${repoRef.owner}/${repoRef.repo} contains ${normalizedFiles.length} changed files:\n${fileList}`;
 
         const isTest = (name: string) =>
             name.includes("test") || name.includes("spec");
@@ -101,7 +113,7 @@ async function analyzeFileChanges(owner: string, repo: string, pullNumber: numbe
             content: [
                 {
                     type: "text",
-                    text: JSON.stringify(analysis, null, 2),
+                    text: sanitizeToolResponse(JSON.stringify(analysis, null, 2)),
                 },
             ],
         };
@@ -111,29 +123,53 @@ async function analyzeFileChanges(owner: string, repo: string, pullNumber: numbe
 }
 
 async function suggestTemplate(analysisStr: string, projectContext?: string) {
-    const analysis = JSON.parse(analysisStr);
+    const analysis = validatePromptInput(analysisStr, "analysis");
+    const safeAnalysis = sanitizePromptArgument(analysis, "analysis");
+    const safeContext = projectContext
+        ? sanitizePromptArgument(
+            validatePromptInput(projectContext, "project_context"),
+            "project_context"
+        )
+        : undefined;
+
+    let parsedAnalysis: {
+        tags: {
+            frontend: boolean;
+            backend: boolean;
+            docs: boolean;
+            tests: boolean;
+        };
+        summary: string;
+    };
+
+    try {
+        parsedAnalysis = JSON.parse(safeAnalysis);
+    } catch {
+        throw new Error("analysis must be valid JSON from analyze_file_changes.");
+    }
+
     let template = "Default PR Template";
 
-    if (analysis.tags.frontend && analysis.tags.backend) {
+    if (parsedAnalysis.tags.frontend && parsedAnalysis.tags.backend) {
         template = "Full Stack Feature Template";
-    } else if (analysis.tags.frontend) {
+    } else if (parsedAnalysis.tags.frontend) {
         template = "UI/UX Improvement Template";
-    } else if (analysis.tags.backend) {
+    } else if (parsedAnalysis.tags.backend) {
         template = "Backend API/Logic Template";
-    } else if (analysis.tags.docs && !analysis.tags.backend && !analysis.tags.frontend) {
+    } else if (parsedAnalysis.tags.docs && !parsedAnalysis.tags.backend && !parsedAnalysis.tags.frontend) {
         template = "Documentation Update Template";
     }
 
-    if (analysis.tags.tests) {
+    if (parsedAnalysis.tags.tests) {
         template += " (with Test Coverage Checklist)";
     }
 
-    const suggestion = `Based on the changes, I suggest using the **${template}**.
+    const suggestion = sanitizeToolResponse(`Based on the changes, I suggest using the **${template}**.
 
 **Analysis:**
-${analysis.summary}
+${parsedAnalysis.summary}
 
-**Context applied:** ${projectContext || "None provided"}`;
+**Context applied:** ${safeContext || "None provided"}`);
 
     return {
         content: [

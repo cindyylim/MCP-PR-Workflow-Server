@@ -15,6 +15,7 @@ import { registerSlackTools, handleSlackToolCall } from "./tools/slack-tools.js"
 import { registerIssueTools, handleIssueToolCall } from "./tools/issue-tools.js";
 import { registerResources, handleReadResource } from "./resources/team-resources.js";
 import { registerPrompts, handleGetPrompt } from "./prompts/workflow-prompts.js";
+import { getAllowedRepos, sanitizeToolResponse } from "./security/index.js";
 
 const server = new Server(
     {
@@ -29,6 +30,19 @@ const server = new Server(
         },
     }
 );
+
+function assertRequiredEnv(name: string): void {
+    if (!process.env[name]?.trim()) {
+        throw new Error(`${name} must be configured before starting the server.`);
+    }
+}
+
+function assertStartupConfiguration(): void {
+    assertRequiredEnv("GITHUB_TOKEN");
+    assertRequiredEnv("SLACK_BOT_TOKEN");
+    assertRequiredEnv("SLACK_CHANNEL_ID");
+    getAllowedRepos();
+}
 
 // Register Resources
 server.setRequestHandler(ListResourcesRequestSchema, async () => {
@@ -75,7 +89,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             content: [
                 {
                     type: "text",
-                    text: `Error: ${error.message}`,
+                    text: sanitizeToolResponse(`Error: ${error.message}`),
                 },
             ],
             isError: true,
@@ -95,6 +109,8 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
 });
 
 async function main() {
+    assertStartupConfiguration();
+
     const transport = new StdioServerTransport();
     await server.connect(transport);
     console.error("MCP PR Workflow Server running on stdio");

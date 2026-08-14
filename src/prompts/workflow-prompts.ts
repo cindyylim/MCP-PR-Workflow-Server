@@ -1,4 +1,5 @@
 import { Prompt } from "@modelcontextprotocol/sdk/types.js";
+import { sanitizePromptArgument, validatePromptInput } from "../security/index.js";
 
 export function registerPrompts(): Prompt[] {
     return [
@@ -21,7 +22,11 @@ export function registerPrompts(): Prompt[] {
 
 export async function handleGetPrompt(name: string, args: any) {
     switch (name) {
-        case "suggest-pr-template":
+        case "suggest-pr-template": {
+            const analysis = sanitizePromptArgument(
+                validatePromptInput(args.analysis, "analysis"),
+                "analysis"
+            );
             return {
                 description: "PR Template Suggestion Prompt",
                 messages: [
@@ -30,14 +35,21 @@ export async function handleGetPrompt(name: string, args: any) {
                         content: {
                             type: "text",
                             text: `I have analyzed the following file changes in a PR:
-${args.analysis}
+---
+${analysis}
+---
 
 Which PR template should I use? Suggest one and provide a reason based on team guidelines.`,
                         },
                     },
                 ],
             };
-        case "analyze-ci-failure":
+        }
+        case "analyze-ci-failure": {
+            const ciSummary = sanitizePromptArgument(
+                validatePromptInput(args.ci_summary, "ci_summary"),
+                "ci_summary"
+            );
             return {
                 description: "CI Failure Analysis Prompt",
                 messages: [
@@ -46,13 +58,16 @@ Which PR template should I use? Suggest one and provide a reason based on team g
                         content: {
                             type: "text",
                             text: `The CI pipeline has failed with the following results:
-${args.ci_summary}
+---
+${ciSummary}
+---
 
 Based on the team escalation policy, what are the next steps?`,
                         },
                     },
                 ],
             };
+        }
         default:
             throw new Error(`Prompt not found: ${name}`);
     }

@@ -7,7 +7,6 @@ This MCP server provides tools and resources to streamline GitHub PR workflows, 
 - **PR Analysis**: Automatically analyze file changes and suggest templates.
 - **CI Monitoring**: Summarize GitHub Actions runs and update PR status.
 - **Slack Notifications**: Send deployment status and custom alerts.
-- **Slack Notifications**: Send deployment status and custom alerts.
 - **Follow-up Tasks**: Create GitHub issues directly from the PR context.
 
 ## Setup
@@ -23,6 +22,7 @@ This MCP server provides tools and resources to streamline GitHub PR workflows, 
    GITHUB_TOKEN=your_github_token
    SLACK_BOT_TOKEN=xoxb-your-token
    SLACK_CHANNEL_ID=C12345678
+   ALLOWED_REPOS=your-org/your-repo,another-org/another-repo
    ```
 
 3. **Build the project**:
@@ -48,7 +48,8 @@ Add the following to your `claude_desktop_config.json`:
       "env": {
         "GITHUB_TOKEN": "your_github_token",
         "SLACK_BOT_TOKEN": "xoxb-your-token",
-        "SLACK_CHANNEL_ID": "C12345678"
+        "SLACK_CHANNEL_ID": "C12345678",
+        "ALLOWED_REPOS": "your-org/your-repo"
       }
     }
   }
@@ -63,12 +64,9 @@ Add the following to your `claude_desktop_config.json`:
 - `update_pr_status`: Adds comments to PRs.
 - `send_slack_notification`: Generic Slack alerts.
 - `notify_deployment_status`: Success/failure alerts.
-- `notify_deployment_status`: Success/failure alerts.
 - `create_follow_up_issue`: Create GitHub issues.
 
 ## Resources
 
 - `team://config/guidelines`: PR guidelines.
-- `team://config/notifications`: Slack preferences.
 - `team://config/escalation`: CI failure policy.
-```

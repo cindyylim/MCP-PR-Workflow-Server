@@ -1,6 +1,14 @@
 import { WebClient } from "@slack/web-api";
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
 import "dotenv/config";
+import {
+    sanitizeOutboundText,
+    validateDeploymentStatus,
+    validateOptionalString,
+    validateProjectName,
+    validateSlackChannelId,
+    validateSlackMessage,
+} from "../security/index.js";
 
 const slack = new WebClient(process.env.SLACK_BOT_TOKEN);
 const defaultChannelId = process.env.SLACK_CHANNEL_ID;
@@ -38,7 +46,7 @@ export function registerSlackTools(): Tool[] {
 export async function handleSlackToolCall(name: string, args: any) {
     switch (name) {
         case "send_slack_notification":
-            return await sendSlackNotification(args.channel_id || defaultChannelId, args.message);
+            return await sendSlackNotification(args.channel_id, args.message);
         case "notify_deployment_status":
             return await notifyDeploymentStatus(args.project, args.status, args.details);
         default:
@@ -47,21 +55,25 @@ export async function handleSlackToolCall(name: string, args: any) {
 }
 
 async function sendSlackNotification(channelId: string | undefined, message: string) {
-    if (!channelId) {
+    const validatedChannelId = validateSlackChannelId(channelId) || defaultChannelId;
+    if (!validatedChannelId) {
         throw new Error("Slack Channel ID is required (via argument or env SLACK_CHANNEL_ID).");
     }
 
+    const validatedMessage = validateSlackMessage(message);
+    const safeMessage = sanitizeOutboundText(validatedMessage, "message");
+
     try {
         await slack.chat.postMessage({
-            channel: channelId,
-            text: message,
+            channel: validatedChannelId,
+            text: safeMessage,
         });
 
         return {
             content: [
                 {
                     type: "text",
-                    text: `Successfully sent Slack notification to ${channelId}`,
+                    text: "Successfully sent Slack notification.",
                 },
             ],
         };
@@ -71,7 +83,13 @@ async function sendSlackNotification(channelId: string | undefined, message: str
 }
 
 async function notifyDeploymentStatus(project: string, status: string, details?: string) {
-    const emoji = status === "success" ? "✅" : "❌";
-    const message = `${emoji} *Deployment ${status.toUpperCase()}* for project *${project}*\n${details || ""}`;
-    return await sendSlackNotification(defaultChannelId, message);
+    const validatedProject = validateProjectName(project);
+    const validatedStatus = validateDeploymentStatus(status);
+    const validatedDetails = validateOptionalString(details, "details", 4000);
+
+    const emoji = validatedStatus === "success" ? "✅" : "❌";
+    const rawMessage = `${emoji} *Deployment ${validatedStatus.toUpperCase()}* for project *${validatedProject}*\n${validatedDetails || ""}`;
+    const safeMessage = sanitizeOutboundText(rawMessage, "details");
+
+    return await sendSlackNotification(defaultChannelId, safeMessage);
 }

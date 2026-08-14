@@ -1,6 +1,13 @@
 import { Octokit } from "@octokit/rest";
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
 import "dotenv/config";
+import {
+    assertRepoAllowed,
+    sanitizeOutboundText,
+    validateIssueBody,
+    validateIssueTitle,
+    validateRepoRef,
+} from "../security/index.js";
 
 const octokit = new Octokit({
     auth: process.env.GITHUB_TOKEN,
@@ -32,13 +39,28 @@ export async function handleIssueToolCall(name: string, args: any) {
     return null;
 }
 
-async function createFollowUpIssue(owner: string, repo: string, title: string, body?: string) {
+async function createFollowUpIssue(
+    owner: string,
+    repo: string,
+    title: string,
+    body?: string
+) {
+    const repoRef = validateRepoRef(owner, repo);
+    const validatedTitle = validateIssueTitle(title);
+    const validatedBody = validateIssueBody(body);
+    assertRepoAllowed(repoRef.owner, repoRef.repo);
+
+    const safeTitle = sanitizeOutboundText(validatedTitle, "title");
+    const safeBody = validatedBody
+        ? sanitizeOutboundText(validatedBody, "body")
+        : undefined;
+
     try {
         const { data: issue } = await octokit.issues.create({
-            owner,
-            repo,
-            title,
-            body,
+            owner: repoRef.owner,
+            repo: repoRef.repo,
+            title: safeTitle,
+            body: safeBody,
         });
 
         return {

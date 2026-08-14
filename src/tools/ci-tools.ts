@@ -1,6 +1,14 @@
 import { Octokit } from "@octokit/rest";
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
 import "dotenv/config";
+import {
+    assertRepoAllowed,
+    sanitizeOutboundText,
+    sanitizeToolResponse,
+    validatePrCommentMessage,
+    validatePullNumber,
+    validateRepoRef,
+} from "../security/index.js";
 
 const octokit = new Octokit({
     auth: process.env.GITHUB_TOKEN,
@@ -50,16 +58,20 @@ export async function handleCIToolCall(name: string, args: any) {
 }
 
 async function analyzeCIResults(owner: string, repo: string, pullNumber: number) {
+    const repoRef = validateRepoRef(owner, repo);
+    const validatedPullNumber = validatePullNumber(pullNumber);
+    assertRepoAllowed(repoRef.owner, repoRef.repo);
+
     try {
         const { data: pull } = await octokit.pulls.get({
-            owner,
-            repo,
-            pull_number: pullNumber,
+            owner: repoRef.owner,
+            repo: repoRef.repo,
+            pull_number: validatedPullNumber,
         });
 
         const { data: runs } = await octokit.actions.listWorkflowRunsForRepo({
-            owner,
-            repo,
+            owner: repoRef.owner,
+            repo: repoRef.repo,
             branch: pull.head.ref,
             event: "pull_request",
         });
@@ -69,8 +81,10 @@ async function analyzeCIResults(owner: string, repo: string, pullNumber: number)
             .map((run) => `- ${run.name}: ${run.conclusion || run.status} (${run.html_url})`)
             .join("\n");
 
-        const summary = `CI results for PR #${pullNumber} in ${owner}/${repo}:
-${summaryList || "No recent workflow runs found."}`;
+        const summary = sanitizeToolResponse(
+            `CI results for PR #${validatedPullNumber} in ${repoRef.owner}/${repoRef.repo}:
+${summaryList || "No recent workflow runs found."}`
+        );
 
         return {
             content: [
@@ -85,20 +99,32 @@ ${summaryList || "No recent workflow runs found."}`;
     }
 }
 
-async function updatePRStatus(owner: string, repo: string, pullNumber: number, message: string) {
+async function updatePRStatus(
+    owner: string,
+    repo: string,
+    pullNumber: number,
+    message: string
+) {
+    const repoRef = validateRepoRef(owner, repo);
+    const validatedPullNumber = validatePullNumber(pullNumber);
+    const validatedMessage = validatePrCommentMessage(message);
+    assertRepoAllowed(repoRef.owner, repoRef.repo);
+
+    const safeMessage = sanitizeOutboundText(validatedMessage, "message");
+
     try {
         await octokit.issues.createComment({
-            owner,
-            repo,
-            issue_number: pullNumber,
-            body: message,
+            owner: repoRef.owner,
+            repo: repoRef.repo,
+            issue_number: validatedPullNumber,
+            body: safeMessage,
         });
 
         return {
             content: [
                 {
                     type: "text",
-                    text: `Successfully added status update to PR #${pullNumber}`,
+                    text: `Successfully added status update to PR #${validatedPullNumber}`,
                 },
             ],
         };
