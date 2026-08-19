@@ -47,11 +47,12 @@ export function registerCITools(): Tool[] {
 }
 
 export async function handleCIToolCall(name: string, args: any) {
+    const toolArgs = args ?? {};
     switch (name) {
         case "analyze_ci_results":
-            return await analyzeCIResults(args.owner, args.repo, args.pull_number);
+            return await analyzeCIResults(toolArgs.owner, toolArgs.repo, toolArgs.pull_number);
         case "update_pr_status":
-            return await updatePRStatus(args.owner, args.repo, args.pull_number, args.message);
+            return await updatePRStatus(toolArgs.owner, toolArgs.repo, toolArgs.pull_number, toolArgs.message);
         default:
             return null;
     }
@@ -76,7 +77,12 @@ async function analyzeCIResults(owner: string, repo: string, pullNumber: number)
             event: "pull_request",
         });
 
-        const recentRuns = runs.workflow_runs.slice(0, 5);
+        const matchingRuns = runs.workflow_runs.filter((run) =>
+            run.head_sha === pull.head.sha ||
+            (Array.isArray(run.pull_requests) &&
+                run.pull_requests.some((pr) => pr.number === validatedPullNumber))
+        );
+        const recentRuns = matchingRuns.slice(0, 5);
         const summaryList = recentRuns
             .map((run) => `- ${run.name}: ${run.conclusion || run.status} (${run.html_url})`)
             .join("\n");

@@ -1,7 +1,5 @@
 import "dotenv/config";
 
-let cachedAllowedRepos: Set<string> | null = null;
-
 function parseAllowedRepos(): Set<string> {
     const raw = process.env.ALLOWED_REPOS?.trim();
     if (!raw) {
@@ -20,7 +18,7 @@ function parseAllowedRepos(): Set<string> {
     }
 
     for (const repo of repos) {
-        if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(repo)) {
+        if (!/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/(?!\.\.?$)[a-z0-9._-]{1,100}$/i.test(repo)) {
             throw new Error(
                 `Invalid ALLOWED_REPOS entry "${repo}". Expected format: owner/repo.`
             );
@@ -30,11 +28,25 @@ function parseAllowedRepos(): Set<string> {
     return new Set(repos);
 }
 
-export function getAllowedRepos(): Set<string> {
-    if (!cachedAllowedRepos) {
-        cachedAllowedRepos = parseAllowedRepos();
+export function resolveSlackChannel(requested?: string): string {
+    const allowed = process.env.SLACK_CHANNEL_ID?.trim();
+    if (!allowed) {
+        throw new Error("Slack Channel ID is required (env SLACK_CHANNEL_ID).");
     }
-    return cachedAllowedRepos;
+
+    if (!requested) {
+        return allowed;
+    }
+
+    if (requested.toLowerCase() !== allowed.toLowerCase()) {
+        throw new Error("Slack channel is not allowed. Access denied.");
+    }
+
+    return allowed;
+}
+
+export function getAllowedRepos(): Set<string> {
+    return parseAllowedRepos();
 }
 
 export function assertRepoAllowed(owner: string, repo: string): void {

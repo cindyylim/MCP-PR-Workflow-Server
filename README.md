@@ -30,7 +30,12 @@ This MCP server provides tools and resources to streamline GitHub PR workflows, 
    npm run build
    ```
 
-4. **Run the server**:
+4. **Run tests**:
+   ```bash
+   npm test
+   ```
+
+5. **Run the server**:
    ```bash
    npm start
    ```
@@ -66,7 +71,18 @@ Add the following to your `claude_desktop_config.json`:
 - `notify_deployment_status`: Success/failure alerts.
 - `create_follow_up_issue`: Create GitHub issues.
 
+Unknown tool names and validation failures are returned as MCP tool errors (`isError: true`) rather than crashing the server.
+
 ## Resources
 
 - `team://config/guidelines`: PR guidelines.
 - `team://config/escalation`: CI failure policy.
+
+## Security
+
+- **Repository allowlist**: GitHub tools only operate on repositories listed in `ALLOWED_REPOS`.
+- **Slack channel allowlist**: Slack tools only post to `SLACK_CHANNEL_ID`. A `channel_id` argument is rejected unless it matches that value.
+- **Input validation**: Owner, repo, PR numbers, titles, and message lengths are validated before use.
+- **Prompt injection protection**: User-supplied PR comments, issue text, Slack messages, and prompt arguments are scanned for instruction-override patterns.
+- **Secret redaction**: Tokens, keys, and other sensitive patterns are redacted from outbound PR comments, Slack messages, and tool responses.
+- **No credential exposure**: Environment variables and channel IDs are never returned through tools or resources.

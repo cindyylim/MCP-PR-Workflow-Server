@@ -1,5 +1,6 @@
-export { assertRepoAllowed, getAllowedRepos } from "./allowlist.js";
+export { assertRepoAllowed, getAllowedRepos, resolveSlackChannel } from "./allowlist.js";
 export {
+    MAX_SLACK_MESSAGE_LENGTH,
     validateDeploymentStatus,
     validateIssueBody,
     validateIssueTitle,

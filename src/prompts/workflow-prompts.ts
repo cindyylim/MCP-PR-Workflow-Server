@@ -20,7 +20,7 @@ export function registerPrompts(): Prompt[] {
     ];
 }
 
-export async function handleGetPrompt(name: string, args: any) {
+export async function handleGetPrompt(name: string, args: Record<string, unknown> = {}) {
     switch (name) {
         case "suggest-pr-template": {
             const analysis = sanitizePromptArgument(

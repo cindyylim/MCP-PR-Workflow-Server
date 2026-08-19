@@ -33,8 +33,9 @@ export function registerIssueTools(): Tool[] {
 }
 
 export async function handleIssueToolCall(name: string, args: any) {
+    const toolArgs = args ?? {};
     if (name === "create_follow_up_issue") {
-        return await createFollowUpIssue(args.owner, args.repo, args.title, args.body);
+        return await createFollowUpIssue(toolArgs.owner, toolArgs.repo, toolArgs.title, toolArgs.body);
     }
     return null;
 }

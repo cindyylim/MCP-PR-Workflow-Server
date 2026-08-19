@@ -45,11 +45,12 @@ export function registerPRTools(): Tool[] {
 }
 
 export async function handlePRToolCall(name: string, args: any) {
+    const toolArgs = args ?? {};
     switch (name) {
         case "analyze_file_changes":
-            return await analyzeFileChanges(args.owner, args.repo, args.pull_number);
+            return await analyzeFileChanges(toolArgs.owner, toolArgs.repo, toolArgs.pull_number);
         case "suggest_template":
-            return await suggestTemplate(args.analysis, args.project_context);
+            return await suggestTemplate(toolArgs.analysis, toolArgs.project_context);
         default:
             return null;
     }
@@ -132,21 +133,7 @@ async function suggestTemplate(analysisStr: string, projectContext?: string) {
         )
         : undefined;
 
-    let parsedAnalysis: {
-        tags: {
-            frontend: boolean;
-            backend: boolean;
-            docs: boolean;
-            tests: boolean;
-        };
-        summary: string;
-    };
-
-    try {
-        parsedAnalysis = JSON.parse(safeAnalysis);
-    } catch {
-        throw new Error("analysis must be valid JSON from analyze_file_changes.");
-    }
+    const parsedAnalysis = parseFileChangeAnalysis(safeAnalysis);
 
     let template = "Default PR Template";
 
@@ -178,5 +165,43 @@ ${parsedAnalysis.summary}
                 text: suggestion,
             },
         ],
+    };
+}
+
+function parseFileChangeAnalysis(raw: string): {
+    summary: string;
+    tags: {
+        frontend: boolean;
+        backend: boolean;
+        docs: boolean;
+        tests: boolean;
+    };
+} {
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(raw);
+    } catch {
+        throw new Error("analysis must be valid JSON from analyze_file_changes.");
+    }
+
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("analysis must be a JSON object from analyze_file_changes.");
+    }
+
+    const record = parsed as Record<string, unknown>;
+    const tags = record.tags;
+    if (!tags || typeof tags !== "object" || Array.isArray(tags)) {
+        throw new Error("analysis.tags must be an object from analyze_file_changes.");
+    }
+
+    const tagRecord = tags as Record<string, unknown>;
+    return {
+        summary: typeof record.summary === "string" ? record.summary : "",
+        tags: {
+            frontend: Boolean(tagRecord.frontend),
+            backend: Boolean(tagRecord.backend),
+            docs: Boolean(tagRecord.docs),
+            tests: Boolean(tagRecord.tests),
+        },
     };
 }

@@ -1,11 +1,12 @@
-const GITHUB_NAME_PATTERN = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,98}[a-zA-Z0-9])?$/;
+const GITHUB_OWNER_PATTERN = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/;
+const GITHUB_REPO_PATTERN = /^(?!\.\.?$)[a-zA-Z0-9._-]{1,100}$/;
 const MAX_PULL_NUMBER = 1_000_000;
 const MAX_COMMENT_LENGTH = 65_536;
 const MAX_ISSUE_TITLE_LENGTH = 256;
 const MAX_ISSUE_BODY_LENGTH = 65_536;
-const MAX_SLACK_MESSAGE_LENGTH = 4_000;
+export const MAX_SLACK_MESSAGE_LENGTH = 4_000;
 const MAX_PROJECT_NAME_LENGTH = 128;
-const MAX_PROMPT_INPUT_LENGTH = 8_192;
+const MAX_PROMPT_INPUT_LENGTH = 100_000;
 
 export interface RepoRef {
     owner: string;
@@ -18,7 +19,7 @@ export function validateOwner(owner: unknown): string {
     }
 
     const normalized = owner.trim();
-    if (!GITHUB_NAME_PATTERN.test(normalized)) {
+    if (!GITHUB_OWNER_PATTERN.test(normalized)) {
         throw new Error("owner contains invalid characters.");
     }
 
@@ -31,7 +32,7 @@ export function validateRepo(repo: unknown): string {
     }
 
     const normalized = repo.trim();
-    if (!GITHUB_NAME_PATTERN.test(normalized)) {
+    if (!GITHUB_REPO_PATTERN.test(normalized)) {
         throw new Error("repo contains invalid characters.");
     }
 
@@ -46,15 +47,21 @@ export function validateRepoRef(owner: unknown, repo: unknown): RepoRef {
 }
 
 export function validatePullNumber(pullNumber: unknown): number {
-    if (typeof pullNumber !== "number" || !Number.isInteger(pullNumber)) {
+    let value = pullNumber;
+
+    if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+        value = Number(value.trim());
+    }
+
+    if (typeof value !== "number" || !Number.isInteger(value)) {
         throw new Error("pull_number must be an integer.");
     }
 
-    if (pullNumber < 1 || pullNumber > MAX_PULL_NUMBER) {
+    if (value < 1 || value > MAX_PULL_NUMBER) {
         throw new Error("pull_number is out of allowed range.");
     }
 
-    return pullNumber;
+    return value;
 }
 
 export function validateRequiredString(
