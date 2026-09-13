@@ -1,5 +1,6 @@
 # MCP PR Workflow Server
 
+<<<<<<< HEAD
 <img width="780" height="325" alt="MCP-Server-1" src="https://github.com/user-attachments/assets/c2f67840-bc8e-4259-81ac-0f7f8d71a563" />
 <img width="734" height="543" alt="MCP-Server-2" src="https://github.com/user-attachments/assets/8889992b-e8d0-46ce-a2c0-8e1f1bc6039d" />
 <img width="760" height="667" alt="MCP-Server-3" src="https://github.com/user-attachments/assets/5bc9d063-3c64-44db-91c9-86e60974c3b1" />
@@ -10,55 +11,123 @@
 <img width="778" height="679" alt="MCP-Server-8" src="https://github.com/user-attachments/assets/957e7b0a-1494-4377-8028-290b7518b8db" />
 
 This MCP server provides tools and resources to streamline GitHub PR workflows, monitor CI/CD, and notify teams via Slack.
+=======
+**Production-style MCP server that connects AI assistants to GitHub PRs, CI, and Slack — with guardrails.**
+>>>>>>> 5d722be (Update README.md to enhance project description, clarify architecture, and outline security model and features for the MCP PR Workflow Server.)
 
-## Features
+Built in TypeScript for teams that want automated PR triage and deployment notifications without giving an LLM unbounded access to repos or chat.
 
-- **PR Analysis**: Automatically analyze file changes and suggest templates.
-- **CI Monitoring**: Summarize GitHub Actions runs and update PR status.
-- **Slack Notifications**: Send deployment status and custom alerts.
-- **Follow-up Tasks**: Create GitHub issues directly from the PR context.
+---
 
-## Setup
+## At a glance
 
-1. **Install dependencies**:
-   ```bash
-   npm install
-   ```
+| | |
+|---|---|
+| **Problem** | PR review, CI follow-up, and Slack alerts are repetitive; AI can help, but only if integrations are scoped and safe. |
+| **Solution** | An MCP server that exposes PR/CI/Slack actions as typed tools, with validation, allowlists, and secret redaction on every outbound path. |
+| **Stack** | TypeScript · MCP SDK · Octokit · Slack Web API · Zod |
+| **Quality** | 84 unit tests across 11 files · Vitest · typed tool dispatch |
+| **Run locally** | `npm install && npm test && npm run build && npm start` |
 
-2. **Configure environment variables**:
-   Create a `.env` file based on `.env.example`:
-   ```bash
-   GITHUB_TOKEN=your_github_token
-   SLACK_BOT_TOKEN=xoxb-your-token
-   SLACK_CHANNEL_ID=C12345678
-   ALLOWED_REPOS=your-org/your-repo,another-org/another-repo
-   ```
+---
 
-3. **Build the project**:
-   ```bash
-   npm run build
-   ```
+## What this demonstrates
 
-4. **Run tests**:
-   ```bash
-   npm test
-   ```
+- **Integration design** — Third-party APIs (GitHub, Slack) wrapped as a small, testable tool surface for LLM clients.
+- **Security-by-default** — Repo allowlists, channel allowlists, input validation, prompt-injection checks, and secret redaction before anything leaves the process.
+- **Reliable server behavior** — Unknown tools and validation failures return MCP errors (`isError: true`) instead of crashing the server.
+- **Separation of concerns** — Tool registration, request dispatch, security, and resources live in focused modules with dedicated tests.
+- **MCP fluency** — Tools, resources, and prompts implemented against the Model Context Protocol spec.
 
-5. **Run the server**:
-   ```bash
-   npm start
-   ```
+---
 
-## Usage in Claude Desktop
+## Architecture
 
-Add the following to your `claude_desktop_config.json`:
+```mermaid
+flowchart LR
+  Client[AI Client / Claude Desktop] -->|stdio MCP| Server[MCP Server]
+  Server --> Dispatch[runtime.dispatchToolCall]
+  Dispatch --> PR[PR Tools]
+  Dispatch --> CI[CI Tools]
+  Dispatch --> Slack[Slack Tools]
+  Dispatch --> Issues[Issue Tools]
+  PR --> GitHub[GitHub API]
+  CI --> GitHub
+  Issues --> GitHub
+  Slack --> SlackAPI[Slack Web API]
+  Dispatch --> Security[validation · allowlist · sanitize]
+  Security --> Dispatch
+```
+
+**Request flow:** Client calls a tool → input is validated → repo/channel allowlists are enforced → external API runs → response is sanitized → result returned (or structured error).
+
+---
+
+## Security model
+
+Designed for least privilege when an LLM can trigger side effects:
+
+| Control | Behavior |
+|---------|----------|
+| **Repository allowlist** | GitHub tools only run against repos in `ALLOWED_REPOS`. |
+| **Slack channel allowlist** | Posts are limited to `SLACK_CHANNEL_ID`; mismatched `channel_id` args are rejected. |
+| **Input validation** | Owner, repo, PR numbers, titles, and message lengths validated before use. |
+| **Prompt injection defense** | User-supplied PR text, issue bodies, Slack messages, and prompt args scanned for instruction-override patterns. |
+| **Secret redaction** | Tokens and sensitive patterns stripped from PR comments, Slack messages, and tool responses. |
+| **No credential leakage** | Env vars and channel IDs are never returned via tools or resources. |
+
+Startup fails fast if required configuration is missing or invalid.
+
+---
+
+## Tools & resources
+
+| Tool | Purpose |
+|------|---------|
+| `analyze_file_changes` | Classify PR diff (features, fixes, docs, etc.) |
+| `suggest_template` | Recommend a PR template from analysis |
+| `analyze_ci_results` | Summarize GitHub Actions run status |
+| `update_pr_status` | Post a sanitized comment on a PR |
+| `send_slack_notification` | Send a validated Slack message |
+| `notify_deployment_status` | Deployment success/failure alert |
+| `create_follow_up_issue` | Open a GitHub issue from PR context |
+
+| Resource | Purpose |
+|----------|---------|
+| `team://config/guidelines` | Team PR guidelines |
+| `team://config/escalation` | CI failure escalation policy |
+
+---
+
+## Quick start
+
+```bash
+git clone <repo-url>
+cd MCP-PR-Workflow-Server
+npm install
+cp .env.example .env   # fill in tokens and allowlists
+npm test                 # 84 tests
+npm run build
+npm start
+```
+
+### Environment
+
+```bash
+GITHUB_TOKEN=ghp_...
+SLACK_BOT_TOKEN=xoxb-...
+SLACK_CHANNEL_ID=C12345678
+ALLOWED_REPOS=your-org/your-repo,another-org/another-repo
+```
+
+### Claude Desktop
 
 ```json
 {
   "mcpServers": {
     "pr-workflow": {
       "command": "node",
-      "args": ["/path/to/mcp-pr-workflow-server/dist/index.js"],
+      "args": ["/absolute/path/to/MCP-PR-Workflow-Server/dist/index.js"],
       "env": {
         "GITHUB_TOKEN": "your_github_token",
         "SLACK_BOT_TOKEN": "xoxb-your-token",
@@ -70,28 +139,16 @@ Add the following to your `claude_desktop_config.json`:
 }
 ```
 
-## Tools
+---
 
-- `analyze_file_changes`: Analyze PR diffs.
-- `suggest_template`: Suggest PR templates.
-- `analyze_ci_results`: Formats CI status.
-- `update_pr_status`: Adds comments to PRs.
-- `send_slack_notification`: Generic Slack alerts.
-- `notify_deployment_status`: Success/failure alerts.
-- `create_follow_up_issue`: Create GitHub issues.
+## Project layout
 
-Unknown tool names and validation failures are returned as MCP tool errors (`isError: true`) rather than crashing the server.
-
-## Resources
-
-- `team://config/guidelines`: PR guidelines.
-- `team://config/escalation`: CI failure policy.
-
-## Security
-
-- **Repository allowlist**: GitHub tools only operate on repositories listed in `ALLOWED_REPOS`.
-- **Slack channel allowlist**: Slack tools only post to `SLACK_CHANNEL_ID`. A `channel_id` argument is rejected unless it matches that value.
-- **Input validation**: Owner, repo, PR numbers, titles, and message lengths are validated before use.
-- **Prompt injection protection**: User-supplied PR comments, issue text, Slack messages, and prompt arguments are scanned for instruction-override patterns.
-- **Secret redaction**: Tokens, keys, and other sensitive patterns are redacted from outbound PR comments, Slack messages, and tool responses.
-- **No credential exposure**: Environment variables and channel IDs are never returned through tools or resources.
+```
+src/
+├── index.ts              # MCP server + handler registration
+├── runtime.ts            # Startup checks + tool dispatch
+├── tools/                # GitHub, CI, Slack, issue tools
+├── resources/            # Team config resources
+├── prompts/              # Workflow prompts
+└── security/             # Validation, allowlists, sanitization
+```
