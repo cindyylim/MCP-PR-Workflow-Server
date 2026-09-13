@@ -1,6 +1,4 @@
 # MCP PR Workflow Server
-
-<<<<<<< HEAD
 <img width="780" height="325" alt="MCP-Server-1" src="https://github.com/user-attachments/assets/c2f67840-bc8e-4259-81ac-0f7f8d71a563" />
 <img width="734" height="543" alt="MCP-Server-2" src="https://github.com/user-attachments/assets/8889992b-e8d0-46ce-a2c0-8e1f1bc6039d" />
 <img width="760" height="667" alt="MCP-Server-3" src="https://github.com/user-attachments/assets/5bc9d063-3c64-44db-91c9-86e60974c3b1" />
@@ -10,10 +8,7 @@
 <img width="781" height="278" alt="MCP-Server-7" src="https://github.com/user-attachments/assets/7fe08e44-ead4-40ad-b917-90973908cb91" />
 <img width="778" height="679" alt="MCP-Server-8" src="https://github.com/user-attachments/assets/957e7b0a-1494-4377-8028-290b7518b8db" />
 
-This MCP server provides tools and resources to streamline GitHub PR workflows, monitor CI/CD, and notify teams via Slack.
-=======
 **Production-style MCP server that connects AI assistants to GitHub PRs, CI, and Slack — with guardrails.**
->>>>>>> 5d722be (Update README.md to enhance project description, clarify architecture, and outline security model and features for the MCP PR Workflow Server.)
 
 Built in TypeScript for teams that want automated PR triage and deployment notifications without giving an LLM unbounded access to repos or chat.
 
