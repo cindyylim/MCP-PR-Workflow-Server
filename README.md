@@ -4,7 +4,7 @@
 Built in TypeScript for teams that want automated PR triage and deployment notifications without giving an LLM unbounded access to repos or chat.
 
 ---
-
+<img width="1600" height="1000" alt="mcp-pr-workflow-server-ezgif com-video-to-gif-converter" src="https://github.com/user-attachments/assets/6f20a6dd-c3fa-4159-8a91-2130783e39c2" />
 
 
 ## At a glance
