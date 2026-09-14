@@ -123,6 +123,9 @@ npm start
 
 ### Environment
 Retrieve GITHUB_TOKEN from https://github.com/settings/personal-access-tokens.
+Repository permissions:
+ Read access to actions, code, and metadata
+ Read and Write access to deployments, issues, and pull requests
 ```bash
 GITHUB_TOKEN=github...
 SLACK_BOT_TOKEN=xoxb-...
